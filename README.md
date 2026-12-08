@@ -7,19 +7,18 @@
 ## 项目架构
 
 ```mermaid
-flowchart LR
-    card[卡片 PNG] --> cardcmd[kktools card]
-    cardcmd --> modids[ModID 依赖列表]
-    mods[mods 目录] --> idxcmd[kktools mods-index]
-    idxcmd --> guididx[guid 索引 JSON]
-    modids --> depscmd[kktools deps]
-    guididx --> depscmd
-    depscmd --> report[缺失报告]
-    archive[压缩包] --> unpackcmd[kktools unpack]
-    unpackcmd --> zipmod[zipmod]
-    card --> instcmd[kktools install]
-    zipmod --> instcmd
-    instcmd --> game[游戏目录]
+flowchart TB
+    A[卡片 PNG] --> B[kktools card] --> C[ModID 依赖]
+    M[mods 目录] --> D[kktools mods-index] --> E[guid 索引]
+    C --> F[kktools deps]
+    E --> F
+    F --> G{有缺失?}
+    G -- 是 --> H[补装缺失 mod]
+    G -- 否 --> I[检查通过]
+    A --> J[kktools install]
+    H --> J
+    P[zipmod / 压缩包] --> J
+    J --> K[游戏目录]
 ```
 
 ## 快速开始
