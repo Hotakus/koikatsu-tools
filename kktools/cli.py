@@ -75,7 +75,7 @@ def cmd_unpack(args):
 def cmd_benchmark(args):
     from . import benchmark as bench_mod
 
-    game = args.game or bench_mod.DEFAULT_GAME
+    game = args.game or bench_mod.default_game()
     out_dir = args.out_dir or os.getcwd()
     meta = bench_mod.run(
         game=game,

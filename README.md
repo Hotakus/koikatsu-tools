@@ -174,6 +174,8 @@ python benchmarks\benchmark.py --repeat 3
 
 测 `card` / `deps` / `verify` / `install --dry-run`（逐卡），以及 `mods-index`（冷/热）与 `unpack`（全局）。`install` 只做规划，不写游戏目录。
 
+游戏根目录的解析顺序：`--game` 参数 → 环境变量 `KKTOOLS_GAME` → 内置路径。换机器时 `set KKTOOLS_GAME=你的游戏目录` 即可不传参。
+
 评分只看单位数据成本，不随卡片大小倾斜：
 
 - `total` = 四项耗时之和（ms），参考列
@@ -182,6 +184,7 @@ python benchmarks\benchmark.py --repeat 3
 
 | 参数 | 说明 |
 |------|------|
+| `--game DIR` | 游戏根目录；默认取环境变量 `KKTOOLS_GAME`，没有则用内置路径 |
 | `--sort {score,total,ms_per_mb,size}` | 排序列，默认 `score` |
 | `--order {asc,desc}` | 默认 `asc`，效率最差排最前 |
 | `--repeat N` | 每项重复次数取中位，默认 3 |

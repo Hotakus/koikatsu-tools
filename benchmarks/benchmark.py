@@ -14,7 +14,7 @@ from kktools import benchmark  # noqa: E402
 
 def build_parser():
     parser = argparse.ArgumentParser(description="benchmark kktools commands against a card library")
-    parser.add_argument("--game", default=benchmark.DEFAULT_GAME)
+    parser.add_argument("--game", default=None, help="game root (default: KKTOOLS_GAME env or the bundled path)")
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--limit", type=int, default=0, help="only the first N cards of each kind")
     parser.add_argument("--sort", choices=["score", "total", "ms_per_mb", "size"], default="score")

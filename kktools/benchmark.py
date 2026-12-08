@@ -20,6 +20,12 @@ from .unpack import unpack
 from .verify import verify_card
 
 DEFAULT_GAME = r"D:\Games\[ScrewThisNoise] Koikatsu Sunshine EX BetterRepack R13"
+GAME_ENV_VAR = "KKTOOLS_GAME"
+
+
+def default_game():
+    """Prefer the KKTOOLS_GAME environment variable, fall back to the bundled default."""
+    return os.environ.get(GAME_ENV_VAR) or DEFAULT_GAME
 
 SORT_KEYS = {"score": "score", "total": "total_ms", "ms_per_mb": "ms_per_mb", "size": "size_mb"}
 
@@ -228,7 +234,7 @@ def write_markdown(rows, meta, path):
 
 
 def run(
-    game=DEFAULT_GAME,
+    game=None,
     repeat=3,
     limit=0,
     sort_by="score",
@@ -237,6 +243,7 @@ def run(
     index_path=None,
 ):
     """Benchmark the card library and write ``results.csv`` / ``results.md``."""
+    game = game or default_game()
     out_dir = out_dir or os.getcwd()
     female = os.path.join(game, "UserData", "chara", "female")
     coordinate = os.path.join(game, "UserData", "coordinate")
@@ -262,6 +269,7 @@ def run(
     score_rows(rows, sort_by, order)
 
     meta = {
+        "game": game,
         "repeat": repeat,
         "n_character": len(character_cards),
         "n_coordinate": len(coordinate_cards),

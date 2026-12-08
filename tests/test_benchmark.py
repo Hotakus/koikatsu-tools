@@ -2,6 +2,7 @@ import csv
 import os
 import tempfile
 import unittest
+import unittest.mock
 
 from kktools.benchmark import score_rows, write_csv, write_markdown
 
@@ -82,6 +83,20 @@ class WritersTest(unittest.TestCase):
             self.assertIn("Score", text)
             self.assertIn("a.png", text)
             self.assertIn("b.png", text)
+
+
+class DefaultGameTest(unittest.TestCase):
+    def test_env_variable_wins(self):
+        from kktools import benchmark
+
+        with unittest.mock.patch.dict(os.environ, {"KKTOOLS_GAME": r"E:\KKS"}):
+            self.assertEqual(benchmark.default_game(), r"E:\KKS")
+
+    def test_falls_back_to_builtin(self):
+        from kktools import benchmark
+
+        with unittest.mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(benchmark.default_game(), benchmark.DEFAULT_GAME)
 
 
 if __name__ == "__main__":
