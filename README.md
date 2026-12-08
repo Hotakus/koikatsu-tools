@@ -2,7 +2,7 @@
 
 离线脚本：解析恋活 / KKS 卡片、扫描 zipmod、检查依赖、校验完整性、解包与安装。
 
-所有命令都是本地文件操作，不联网，便于测试。
+除 `search`、`download` 外，所有命令都是本地文件操作，不联网，便于测试；`search` 与 `download` 是联网命令，单独走 `net.py` 传输层。
 
 ## 项目架构
 
@@ -49,9 +49,12 @@ kktools deps '.\卡.png' --read-index .\mods_index.json
 | `verify` | 校验卡片/zipmod | `kktools verify '.\卡.png' '.\a.zipmod'` |
 | `install` | 安装卡片与 zipmod | `kktools install --cards '.\卡.png' --zipmods '.\a.zipmod' --dry-run` |
 | `unpack` | 解包 zipmod/rar/7z | `kktools unpack '.\pack.zipmod' --dest '.\out'` |
+| `search` | 在线检索 KK Archive / BepisDB / KKDOC | `kktools search '葛城'` |
+| `download` | 下载搜索结果里的链接 | `kktools download 'https://t.me/KKDOC/3249'` |
 | `benchmark` | 卡片库性能基准 | `kktools benchmark --sort ms_per_mb --order desc` |
 | `set-game-dir` | 记住默认游戏根目录 | `kktools set-game-dir 'D:\Games\...'` |
 | `config` | 打印当前配置 | `kktools config` |
+| `clean` | 清理下载文件 | `kktools clean --yes` |
 
 ### 1. `card` — 解析卡片
 
@@ -148,6 +151,8 @@ kktools install --cards '.\卡.png' --zipmods '.\a.zipmod'
 
 幂等：目标文件已存在且 sha256 一致时标记 `already-installed`，不重复写入。
 
+装过 zipmod 后会自动重建 guid 索引（增量缓存，通常秒级）：传了 `--read-index` 就同步重写该文件，输出里附带 `index_refreshed`（path/scanned/guids），随后 `deps` 立刻反映新装内容；`--dry-run` 不重建。
+
 ### 6. `unpack` — 解包
 
 解压 zip / zipmod / pack（zipfile），以及 rar / 7z（Windows 自带 tar）。
@@ -161,7 +166,57 @@ kktools install --cards '.\卡.png' --zipmods '.\a.zipmod'
 kktools unpack '.\pack.zipmod' --dest '.\out'
 ```
 
-### 7. `benchmark` — 卡片库性能基准
+### 7. `search` — 在线检索
+
+在线搜索 KK Archive 与 KKDOC 频道（唯一联网命令，磁盘类命令仍全部离线）。
+
+| 参数 | 说明 |
+|------|------|
+| `query` | 搜索词（必填） |
+| `--source NAME` | 搜索源：`all` 或 `sources.json` 里的源名，默认 `all` |
+| `--limit N` | 结果条数上限，默认 20 |
+
+```powershell
+kktools search 'Firefly'
+kktools search '葛城' --source kkdoc
+```
+
+- `kkarchive`：KK Archive 共享 mod 索引（`mod_library?q=`，按 mod 名 / guid / 作者搜索），条目带 `title/author/guid/file/url`
+- `bepisdb`：BepisDB（`api/frontend/search?name=`），条目带 `title/author/card_type/file_size/downloads/featured/date/url`
+- `kkdoc`：KKDOC 频道（`t.me/s/KKDOC?q=`），按其文件标题搜索，条目带 `title/size/date/url`（`https://t.me/KKDOC/<消息号>`，可继续用下载命令取文件）
+
+搜索源配置在项目根目录的 `sources.json`，每个源是一组 `{url, parser}`：`url` 用 `{query}` / `{limit}` 占位，`parser` 指向 `kt/kksearch.py` 里的解析器（`mod_library` / `tg_document` / `bepisdb`）。新增站点先加 JSON；页面结构不同时再补一个解析器。
+
+目前收录 3 个可直接取数的源：`kkarchive`（mod 库直链）、`bepisdb`（JSON 接口）、`kkdoc`（频道文件）。导出型/中转站（koikatu-3dcg、koikatsu-info）和需登录的论坛（kknow、cetol）已从配置移除，需要时按上面的条目格式加回。
+
+`all` 模式按 `sources.json` 里的顺序分层合并：`kkarchive`（mod 库，版本最权威）→ `bepisdb`（镜像站，带下载量/featured）→ `kkdoc`（频道发布，补最新/冷门）；同一源内保持该站自己的排序，不跨层重排，结果按 url 去重。默认 `--limit 20`。
+
+`bepisdb` 走站内 JSON 接口 `https://db.bepis.moe/api/frontend/search?name=...`，绕开年龄门（ALTCHA 只用于上传/评论），返回卡名、作者、类型、下载量。
+
+该站的卡片库（`/contents`）没有 URL 直达的全文搜索，只有分类筛选，所以 `search` 不覆盖卡片搜索。
+
+### 8. `download` — 下载搜索结果文件
+
+拿 `search` 结果里的链接（或手贴的链接）直接取文件，按域名分派：
+
+```powershell
+kktools download 'https://t.me/KKDOC/3249' --out-dir '.\downloads'
+kktools download 'https://db.bepis.moe/koikatsu/view/402685'
+kktools download 'https://koikatsucards.com/mod_library/8156-makise-fireflyc1'
+```
+
+| 链接 | 行为 | 校验 |
+|---|---|---|
+| `t.me/<频道>/<消息>` | 走镜像链：`telegramdownload.org` → `tg.i-c-a.su` 依次尝试 | 文件大小与镜像声明一致 |
+| `db.bepis.moe/<site>/view/<id>` | 先查卡片 API，再下 `/card/full/<type>_<id>` | sha256 与 API 的 `sha256CardHash` 比对 |
+| `koikatsucards.com/mod_library/<slug>` | 抓详情页里的 TG 下载链接再走镜像 | 同 t.me |
+
+- 只接受白名单域名（t.me、telegramdownload.org、tg.i-c-a.su、db.bepis.moe、koikatsucards.com），其余直接拒绝
+- 默认落到项目下 `downloads/`，`--out-dir` 可改；目标文件已存在时报错，加 `--overwrite` 覆盖
+- 先写 `.part` 再改名，中断不会留下半截文件
+- 组消息（一条消息多文件）目前只取第一个；`--mirror` 可指定单一镜像
+
+### 9. `benchmark` — 卡片库性能基准
 
 对已安装的卡片库逐张计时并写 `results.md` / `results.csv`，评分与排序参数见 [Benchmark](#benchmark)。
 
@@ -169,7 +224,7 @@ kktools unpack '.\pack.zipmod' --dest '.\out'
 kktools benchmark --sort score --order asc --repeat 3
 ```
 
-### 8. `set-game-dir` / `config` — 默认游戏目录
+### 10. `set-game-dir` / `config` — 默认游戏目录
 
 一次设置，之后 `install` / `index` / `benchmark` 都可省略游戏目录：
 
@@ -179,6 +234,25 @@ kktools config
 ```
 
 配置保存在程序目录的 `config.json`（已加入 `.gitignore`，不入库）。`set-game-dir` 校验目录存在；目录里没有 `UserData/` 或 `mods/` 时给出警告。
+
+### 11. `clean` — 清理下载文件
+
+清理 `downloads/` 下 `download` 下载的文件；默认只列出，`--yes` 才删除：
+
+```powershell
+kktools clean --dry-run          # 列出将删除的文件与大小
+kktools clean --yes              # 真正删除
+kktools clean --yes --benchmarks # 连同 benchmark 的 results.md/csv 一起删
+```
+
+| 参数 | 说明 |
+|------|------|
+| `--dir DIR` | 下载目录，默认程序目录下的 `downloads/` |
+| `--dry-run` | 只列出（默认行为，可省略） |
+| `--yes` | 确认删除 |
+| `--benchmarks` | 同时删除 `benchmarks/results.md` 与 `results.csv` |
+
+只清理工具产物，不触碰 `UserData/`、`mods/`、`sources.json`。
 
 ## 注意事项
 
@@ -196,7 +270,7 @@ kktools config
 python -m unittest discover -s tests -t .
 ```
 
-44 个用例覆盖 msgpack 往返、卡片解析、依赖比对、安装规划、解包、评分排序与配置读写，全部使用合成样本，不依赖游戏目录。
+71 个用例覆盖 msgpack 往返、卡片解析、依赖比对、安装规划、解包、评分排序、配置读写、在线检索解析、下载分发与清理，全部使用合成样本，不依赖游戏目录。
 
 ## Benchmark
 
@@ -233,6 +307,4 @@ kktools benchmark --sort ms_per_mb --order desc --limit 10
 
 ## 待补（网络脚本，后续再做）
 
-- `tg_fetch`：telegramdownload.org 两段式下载
 - `tg_channel`：频道消息列表与组帖解析
-- `kk_search`：KKDOC / KK Archive 搜索

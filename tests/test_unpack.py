@@ -2,8 +2,8 @@ import os
 import unittest
 import zipfile
 
-from kktools.mods_index import build_index
-from kktools.unpack import detect, unpack
+from kt.mods_index import build_index
+from kt.unpack import detect, unpack
 
 from .fixtures import TempDirTestCase, make_zipmod
 

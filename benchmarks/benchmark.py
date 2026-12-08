@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, PROJECT_ROOT)
 
-from kktools import benchmark  # noqa: E402
+from kt import benchmark  # noqa: E402
 
 
 def build_parser():

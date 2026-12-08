@@ -1,11 +1,14 @@
-"""Command line interface: ``python -m kktools <command>``."""
+"""Command line interface: ``python -m kt <command>``."""
 
 import argparse
 import json
 import os
 import sys
 
+from pathlib import Path
+
 from . import card as card_mod
+from . import cleanup as cleanup_mod
 from . import config as config_mod
 from . import deps as deps_mod
 from . import install as install_mod
@@ -19,6 +22,8 @@ MAIN_EXAMPLES = [
     "kktools card \".\\卡.png\"",
     "kktools deps \".\\卡.png\" --read-index .\\index.json",
     "kktools install --cards \".\\卡.png\" --dry-run",
+    "kktools search \"葛城\"",
+    "kktools download \"https://t.me/KKDOC/3249\" --out-dir .\\downloads",
 ]
 
 EXAMPLES = {
@@ -28,6 +33,9 @@ EXAMPLES = {
     "verify": "示例：kktools verify \".\\卡.png\" \".\\a.zipmod\"",
     "install": "示例：kktools install --cards \".\\卡.png\" --zipmods \".\\a.zipmod\" --dry-run",
     "unpack": "示例：kktools unpack \".\\pack.zipmod\" --dest .\\out",
+    "search": "示例：kktools search \"葛城\"",
+    "download": "示例：kktools download \"https://t.me/KKDOC/3249\" --out-dir .\\downloads",
+    "clean": "示例：kktools clean --dry-run",
     "benchmark": "示例：kktools benchmark --sort score --order asc",
     "set-game-dir": "示例：kktools set-game-dir \"D:\\Games\\...\\Koikatsu Sunshine EX BetterRepack R13\"",
     "config": "示例：kktools config",
@@ -117,11 +125,58 @@ def cmd_install(args):
             install_mod.install_card(item)
         for item in plan["zipmods"]:
             install_mod.install_zipmod(item)
+        changed = plan["zipmods"]
+        if changed:
+            mods = os.path.join(game, "mods")
+            if os.path.isdir(mods):
+                cache = os.path.join(mods, ".kktools-cache.json")
+                refreshed, scanned = index_mod.build_index(mods, cache)
+                if args.read_index:
+                    with open(args.read_index, "w", encoding="utf-8") as handle:
+                        json.dump(refreshed, handle, ensure_ascii=False, indent=1, sort_keys=True)
+                plan["index_refreshed"] = {
+                    "path": args.read_index,
+                    "scanned": scanned,
+                    "guids": len(refreshed),
+                }
     _emit(plan)
 
 
 def cmd_unpack(args):
     _emit({"archive": args.archive, "dest": args.dest, "files": unpack_mod.unpack(args.archive, args.dest)})
+
+
+def cmd_search(args):
+    from . import kksearch as kksearch_mod
+
+    _emit(kksearch_mod.search(args.query, source=args.source, limit=args.limit, proxy=args.proxy))
+
+
+def cmd_download(args):
+    from . import kkget
+    from . import kkget
+
+    _emit(kkget.download(
+        args.url,
+        out_dir=args.out_dir,
+        overwrite=args.overwrite,
+        mirror=args.mirror,
+        proxy=args.proxy,
+    ))
+
+
+def cmd_clean(args):
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    downloads = Path(args.dir or os.path.join(root, "downloads"))
+    benchmarks = Path(os.path.join(root, "benchmarks"))
+    dry_run = not args.yes
+    result = cleanup_mod.run(downloads, benchmarks, include_benchmarks=args.benchmarks, dry_run=dry_run)
+    result.update({
+        "dir": str(downloads),
+        "dry_run": dry_run,
+        "total_mb": round(result["total_bytes"] / (1024 * 1024), 2),
+    })
+    _emit(result)
 
 
 def cmd_benchmark(args):
@@ -210,6 +265,28 @@ def build_parser():
     p.add_argument("archive")
     p.add_argument("--dest", required=True)
     p.set_defaults(func=cmd_unpack)
+
+    p = _sub(sub, "search", "search KK Archive, BepisDB and KKDOC")
+    p.add_argument("query")
+    p.add_argument("--source", default="all", help="all or a source name from sources.json")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--proxy", help="HTTP(S) proxy for every request")
+    p.set_defaults(func=cmd_search)
+
+    p = _sub(sub, "download", "download a file behind a search-result link")
+    p.add_argument("url", help="t.me, db.bepis.moe or koikatsucards.com link")
+    p.add_argument("--out-dir", help="destination directory (default: downloads/ next to the project)")
+    p.add_argument("--overwrite", action="store_true", help="replace an existing file")
+    p.add_argument("--mirror", help="only use this Telegram mirror (telegramdownload.org, tg.i-c-a.su)")
+    p.add_argument("--proxy", help="HTTP(S) proxy for every request")
+    p.set_defaults(func=cmd_download)
+
+    p = _sub(sub, "clean", "list downloaded files, delete them with --yes")
+    p.add_argument("--dir", help="downloads directory (default: <project>/downloads)")
+    p.add_argument("--dry-run", action="store_true", help="only list files (default)")
+    p.add_argument("--yes", action="store_true", help="actually delete")
+    p.add_argument("--benchmarks", action="store_true", help="also remove benchmark results")
+    p.set_defaults(func=cmd_clean)
 
     p = _sub(sub, "benchmark", "benchmark card commands against a card library")
     p.add_argument("--game", default=None, help="game root (default: from set-game-dir or KKTOOLS_GAME)")

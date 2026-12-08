@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import zipfile
 
-from kktools.msgpack_ext import dumps
+from kt.msgpack_ext import dumps
 
 PNG_STUB = (
     b"\x89PNG\r\n\x1a\n"

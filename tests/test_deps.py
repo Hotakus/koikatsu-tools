@@ -1,7 +1,7 @@
 import os
 import unittest
 
-from kktools.deps import check_card, check_cards, check_mod_ids
+from kt.deps import check_card, check_cards, check_mod_ids
 
 
 class DependencyTests(unittest.TestCase):

@@ -1,7 +1,7 @@
 import unittest
 
-from kktools.card import CardError, read_card
-from kktools.verify import card_is_complete, png_is_complete, verify_card
+from kt.card import CardError, read_card
+from kt.verify import card_is_complete, png_is_complete, verify_card
 
 from .fixtures import PNG_STUB, TempDirTestCase, write_card, make_card
 

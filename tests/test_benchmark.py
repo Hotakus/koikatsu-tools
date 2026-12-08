@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import unittest.mock
 
-from kktools.benchmark import score_rows, write_csv, write_markdown
+from kt.benchmark import score_rows, write_csv, write_markdown
 
 
 def make_row(name, size_mb, total_ms):
@@ -90,13 +90,13 @@ class WritersTest(unittest.TestCase):
 
 class DefaultGameTest(unittest.TestCase):
     def test_env_variable_wins(self):
-        from kktools import benchmark
+        from kt import benchmark
 
         with unittest.mock.patch.dict(os.environ, {"KKTOOLS_GAME": r"E:\KKS"}):
             self.assertEqual(benchmark.default_game(), r"E:\KKS")
 
     def test_returns_none_without_env(self):
-        from kktools import benchmark
+        from kt import benchmark
 
         with unittest.mock.patch.dict(os.environ, {}, clear=True):
             self.assertIsNone(benchmark.default_game())

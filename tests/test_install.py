@@ -1,9 +1,9 @@
 import os
 import unittest
 
-from kktools.install import install_card, install_zipmod, plan_card, plan_zipmod
-from kktools.mods_index import build_index
-from kktools.verify import sha256
+from kt.install import install_card, install_zipmod, plan_card, plan_zipmod
+from kt.mods_index import build_index
+from kt.verify import sha256
 
 from .fixtures import TempDirTestCase, make_zipmod, write_card
 

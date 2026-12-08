@@ -1,6 +1,6 @@
 import unittest
 
-from kktools.msgpack_ext import DecodeError, dumps, loads
+from kt.msgpack_ext import DecodeError, dumps, loads
 
 
 class MsgpackRoundTripTests(unittest.TestCase):

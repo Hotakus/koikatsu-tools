@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from kktools import config
+from kt import config
 
 
 class ConfigTests(unittest.TestCase):

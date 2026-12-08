@@ -4,7 +4,7 @@ rem Usage: kktools <command> [args...]   (run from any directory)
 setlocal
 set PYTHONUTF8=1
 pushd "%~dp0"
-python -m kktools.cli %*
+python -m kt.cli %*
 set "rc=%errorlevel%"
 popd
 exit /b %rc%

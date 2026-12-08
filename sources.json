@@ -1,0 +1,17 @@
+{
+  "kkarchive": {
+    "label": "KK Archive mod 索引",
+    "url": "https://koikatsucards.com/mod_library?q={query}&pageSize={limit}",
+    "parser": "mod_library"
+  },
+  "bepisdb": {
+    "label": "BepisDB",
+    "url": "https://db.bepis.moe/api/frontend/search?name={query}",
+    "parser": "bepisdb"
+  },
+  "kkdoc": {
+    "label": "KKDOC 频道",
+    "url": "https://t.me/s/KKDOC?q={query}",
+    "parser": "tg_document"
+  }
+}
