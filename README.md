@@ -305,6 +305,10 @@ kktools benchmark --sort ms_per_mb --order desc --limit 10
 | `--limit N` | 每类只取前 N 张 |
 | `--out-dir DIR` | 输出目录，默认 `benchmarks/` |
 
+## License
+
+AGPL-3.0（GNU Affero General Public License v3.0，见 [LICENSE](LICENSE)）。修改并分发本工具、或将其作为网络服务提供时，必须同样开源。游戏资源（卡片、模型、贴图）的版权归各自作者，不在本协议范围内。
+
 ## 待补（网络脚本，后续再做）
 
 - `tg_channel`：频道消息列表与组帖解析
