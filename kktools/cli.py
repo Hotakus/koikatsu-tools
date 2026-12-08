@@ -72,6 +72,22 @@ def cmd_unpack(args):
     _emit({"archive": args.archive, "dest": args.dest, "files": unpack_mod.unpack(args.archive, args.dest)})
 
 
+def cmd_benchmark(args):
+    from . import benchmark as bench_mod
+
+    game = args.game or bench_mod.DEFAULT_GAME
+    out_dir = args.out_dir or os.getcwd()
+    meta = bench_mod.run(
+        game=game,
+        repeat=args.repeat,
+        limit=args.limit,
+        sort_by=args.sort,
+        order=args.order,
+        out_dir=out_dir,
+    )
+    _emit({"out_dir": out_dir, "repeat": args.repeat, "sort": args.sort, "order": args.order, **meta})
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="kktools", description="Koikatsu card and mod tooling")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -109,6 +125,15 @@ def build_parser():
     p.add_argument("archive")
     p.add_argument("--dest", required=True)
     p.set_defaults(func=cmd_unpack)
+
+    p = sub.add_parser("benchmark", help="benchmark card commands against a card library")
+    p.add_argument("--game", default=None, help="game root (default: the installed KKS BetterRepack folder)")
+    p.add_argument("--repeat", type=int, default=3)
+    p.add_argument("--limit", type=int, default=0, help="only the first N cards of each kind")
+    p.add_argument("--sort", choices=["score", "total", "ms_per_mb", "size"], default="score")
+    p.add_argument("--order", choices=["asc", "desc"], default="asc")
+    p.add_argument("--out-dir", default=None)
+    p.set_defaults(func=cmd_benchmark)
     return parser
 
 

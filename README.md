@@ -137,6 +137,14 @@ kktools install --game 'D:\Games\...' --cards '.\卡.png' --zipmods '.\a.zipmod'
 kktools unpack '.\pack.zipmod' --dest '.\out'
 ```
 
+### 7. `benchmark` — 卡片库性能基准
+
+对已安装的卡片库逐张计时并写 `results.md` / `results.csv`，评分与排序参数见 [Benchmark](#benchmark)。
+
+```powershell
+kktools benchmark --sort score --order asc --repeat 3
+```
+
 ## 注意事项
 
 > 卡片是“图片 + 内嵌预览图 + MessagePack 数据”结构，PNG 的 IEND 出现在文件中间，所以对卡片来说 `png_complete: false` 是正常的，应看 `card_complete`。
@@ -153,19 +161,32 @@ kktools unpack '.\pack.zipmod' --dest '.\out'
 python -m unittest discover -s tests -t .
 ```
 
-30 个用例覆盖 msgpack 往返、卡片解析、依赖比对、安装规划与解包，全部使用合成样本，不依赖游戏目录。
+38 个用例覆盖 msgpack 往返、卡片解析、依赖比对、安装规划、解包与评分排序，全部使用合成样本，不依赖游戏目录。
 
 ## Benchmark
 
-对已安装的卡片库逐张计时，结果写入 [benchmarks/results.md](./benchmarks/results.md) 与 `results.csv`：
+对已安装的卡片库逐张计时，结果写入 `benchmarks/results.md` 与 `results.csv`：
 
 ```powershell
+kktools benchmark --sort ms_per_mb --order desc
 python benchmarks\benchmark.py --repeat 3
 ```
 
 测 `card` / `deps` / `verify` / `install --dry-run`（逐卡），以及 `mods-index`（冷/热）与 `unpack`（全局）。`install` 只做规划，不写游戏目录。
 
-每张卡按 `Score = 100 × (max_total − total) / (max_total − min_total)` 打分（100 = 全库最快），`results.md` 按 Score 从高到低排序，`results.csv` 带 rank / total / ms/MB / score 列。
+评分只看单位数据成本，不随卡片大小倾斜：
+
+- `total` = 四项耗时之和（ms），参考列
+- `ms/MB` = `total / 卡片大小`
+- `Score` = `100 × (max_ratio − ratio) / (max_ratio − min_ratio)`，100 = 单位成本最低（效率最高）
+
+| 参数 | 说明 |
+|------|------|
+| `--sort {score,total,ms_per_mb,size}` | 排序列，默认 `score` |
+| `--order {asc,desc}` | 默认 `asc`，效率最差排最前 |
+| `--repeat N` | 每项重复次数取中位，默认 3 |
+| `--limit N` | 每类只取前 N 张 |
+| `--out-dir DIR` | 输出目录，默认 `benchmarks/` |
 
 ## 待补（网络脚本，后续再做）
 
