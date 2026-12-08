@@ -61,6 +61,8 @@ class WritersTest(unittest.TestCase):
             ]
         )
         meta = {
+            "game": "E:\\KKS",
+            "total_s": 1.23,
             "repeat": 1,
             "n_character": 1,
             "n_coordinate": 1,
@@ -81,6 +83,7 @@ class WritersTest(unittest.TestCase):
             with open(md_path, encoding="utf-8") as handle:
                 text = handle.read()
             self.assertIn("Score", text)
+            self.assertIn("1.23 s", text)
             self.assertIn("a.png", text)
             self.assertIn("b.png", text)
 

@@ -146,6 +146,7 @@ def write_markdown(rows, meta, path):
         "- 重复次数：%d（取中位数）" % meta["repeat"],
         "- 角色卡 %d 张 / 服装卡 %d 张" % (meta["n_character"], meta["n_coordinate"]),
         "- 排序：%s（%s）" % (meta["sort"], "降序" if meta["order"] == "desc" else "升序"),
+        "- 本次 benchmark 总耗时：%.2f s（不含结果写入）" % meta.get("total_s", 0.0),
         "",
         "## 评分",
         "",
@@ -243,6 +244,7 @@ def run(
     index_path=None,
 ):
     """Benchmark the card library and write ``results.csv`` / ``results.md``."""
+    start = time.perf_counter()
     game = game or default_game()
     out_dir = out_dir or os.getcwd()
     female = os.path.join(game, "UserData", "chara", "female")
@@ -270,6 +272,7 @@ def run(
 
     meta = {
         "game": game,
+        "total_s": round(time.perf_counter() - start, 2),
         "repeat": repeat,
         "n_character": len(character_cards),
         "n_coordinate": len(coordinate_cards),

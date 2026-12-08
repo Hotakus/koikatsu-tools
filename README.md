@@ -39,6 +39,18 @@ kktools deps '.\卡.png' --index '.\mods_index.json'
 
 所有子命令输出 JSON 到 stdout，可直接被脚本消费。
 
+### 速查
+
+| 命令 | 用途 | 示例 |
+|------|------|------|
+| `card` | 解析卡片信息 | `kktools card '.\卡.png'` |
+| `mods-index` | 扫描 mods 建 guid 索引 | `kktools mods-index --mods 'D:\...\mods' --cache '.\index_cache.json' --out '.\index.json'` |
+| `deps` | 检查卡片依赖 | `kktools deps '.\卡.png' --index '.\index.json'` |
+| `verify` | 校验卡片/zipmod | `kktools verify '.\卡.png' '.\a.zipmod'` |
+| `install` | 安装卡片与 zipmod | `kktools install --game 'D:\...' --cards '.\卡.png' --zipmods '.\a.zipmod' --dry-run` |
+| `unpack` | 解包 zipmod/rar/7z | `kktools unpack '.\pack.zipmod' --dest '.\out'` |
+| `benchmark` | 卡片库性能基准 | `kktools benchmark --sort ms_per_mb --order desc` |
+
 ### 1. `card` — 解析卡片
 
 解析卡片 PNG：定位尾部 MessagePack 数据，列出 `lstInfo` 块，提取 ModID 依赖。
