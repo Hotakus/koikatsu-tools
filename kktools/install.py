@@ -32,12 +32,17 @@ def is_coordinate_card(path):
 
 def plan_card(path, female_dir, coordinate_dir, policy="skip"):
     """Decide where a card goes and whether it replaces an existing file."""
-    coordinate = is_coordinate_card(path)
+    with open(path, "rb") as handle:
+        source = handle.read()
+    coordinate = COORDINATE_MARKER in source
     target_dir = coordinate_dir if coordinate else female_dir
     target = os.path.join(target_dir, os.path.basename(path))
+    source_sha = hashlib.sha256(source).hexdigest()
     action = "install"
     if os.path.exists(target):
-        if sha256(target) == sha256(path):
+        with open(target, "rb") as handle:
+            target_sha = hashlib.sha256(handle.read()).hexdigest()
+        if target_sha == source_sha:
             action = "already-installed"
         elif policy == "overwrite":
             action = "overwrite"

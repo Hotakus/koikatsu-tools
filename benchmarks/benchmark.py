@@ -98,17 +98,46 @@ def find_zipmod(mods_dir):
     return None
 
 
+def score_rows(rows):
+    """Attach total_ms, ms_per_mb and a 0-100 score, then sort fastest first."""
+    totals = [r["card_ms"] + r["deps_ms"] + r["verify_ms"] + r["install_dry_ms"] for r in rows]
+    tmin, tmax = min(totals), max(totals)
+    span = (tmax - tmin) or 1.0
+    for row, total in zip(rows, totals):
+        row["total_ms"] = round(total, 1)
+        row["ms_per_mb"] = round(total / max(row["size_mb"], 0.01), 2)
+        row["score"] = round(100.0 * (tmax - total) / span, 1)
+    rows.sort(key=lambda r: (-r["score"], r["total_ms"]))
+    return rows
+
+
 def write_csv(rows, path):
     import csv
 
-    fields = ["card", "category", "size_mb", "card_ms", "deps_ms", "verify_ms", "install_dry_ms"]
+    fields = [
+        "rank",
+        "card",
+        "category",
+        "size_mb",
+        "card_ms",
+        "deps_ms",
+        "verify_ms",
+        "install_dry_ms",
+        "total_ms",
+        "ms_per_mb",
+        "score",
+    ]
     with open(path, "w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(rows)
+        for position, row in enumerate(rows, 1):
+            row["rank"] = position
+            writer.writerow(row)
 
 
 def write_markdown(rows, meta, path):
+    character = [r for r in rows if r["category"] == "character"]
+    coordinate = [r for r in rows if r["category"] == "coordinate"]
     lines = [
         "# Benchmark 结果",
         "",
@@ -116,15 +145,23 @@ def write_markdown(rows, meta, path):
         "- 重复次数：%d（取中位数）" % meta["repeat"],
         "- 角色卡 %d 张 / 服装卡 %d 张" % (meta["n_character"], meta["n_coordinate"]),
         "",
-        "## 每张卡耗时（ms）",
+        "## 评分",
         "",
-        "| 卡 | 类型 | 大小 MB | card | deps | verify | install --dry-run |",
-        "|------|------|------:|------:|------:|------:|------:|",
+        "- `total` = card + deps + verify + install --dry-run（ms）",
+        "- `ms/MB` = total / 卡片大小（越小越省）",
+        "- `Score` = 100 × (max_total − total) / (max_total − min_total)，100 = 全库最快，0 = 最慢",
+        "- 下表按 Score 从高到低排序",
+        "",
+        "## 逐卡评分（按 Score 降序）",
+        "",
+        "| # | 卡 | 类型 | 大小 MB | card | deps | verify | install | total | ms/MB | Score |",
+        "|---:|------|------|------:|------:|------:|------:|------:|------:|------:|------:|",
     ]
-    for row in rows:
+    for position, row in enumerate(rows, 1):
         lines.append(
-            "| %s | %s | %.1f | %.1f | %.1f | %.1f | %.1f |"
+            "| %d | %s | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.2f | %.1f |"
             % (
+                position,
                 row["card"],
                 "角色" if row["category"] == "character" else "服装",
                 row["size_mb"],
@@ -132,10 +169,34 @@ def write_markdown(rows, meta, path):
                 row["deps_ms"],
                 row["verify_ms"],
                 row["install_dry_ms"],
+                row["total_ms"],
+                row["ms_per_mb"],
+                row["score"],
             )
         )
+
+    def stats(values):
+        return (
+            "| %s | %d | %.1f | %.1f | %.1f | %.1f |"
+            % (
+                "角色" if values is character else "服装",
+                len(values),
+                min(r["total_ms"] for r in values),
+                statistics.median(r["total_ms"] for r in values),
+                statistics.mean(r["total_ms"] for r in values),
+                max(r["total_ms"] for r in values),
+            )
+        )
+
     lines.extend(
         [
+            "",
+            "## 分类统计（total，ms）",
+            "",
+            "| 类型 | 卡数 | min | 中位 | 均值 | max |",
+            "|------|------:|------:|------:|------:|------:|",
+            stats(character),
+            stats(coordinate),
             "",
             "## 全局命令",
             "",
@@ -198,6 +259,7 @@ def main(argv=None):
     }
 
     os.makedirs(args.out_dir, exist_ok=True)
+    rows = score_rows(rows)
     write_csv(rows, os.path.join(args.out_dir, "results.csv"))
     write_markdown(rows, meta, os.path.join(args.out_dir, "results.md"))
     print(json.dumps({"rows": len(rows), "meta": meta}, ensure_ascii=False, indent=2))

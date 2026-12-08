@@ -7,6 +7,10 @@ import zipfile
 CARD_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
 def sha256(path, chunk_size=1 << 20):
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -45,7 +49,7 @@ def verify_card(path):
         "size": len(data),
         "png_complete": png_is_complete(data),
         "card_complete": card_is_complete(data),
-        "sha256": sha256(path),
+        "sha256": sha256_bytes(data),
     }
 
 

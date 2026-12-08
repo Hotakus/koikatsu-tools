@@ -165,6 +165,8 @@ python benchmarks\benchmark.py --repeat 3
 
 测 `card` / `deps` / `verify` / `install --dry-run`（逐卡），以及 `mods-index`（冷/热）与 `unpack`（全局）。`install` 只做规划，不写游戏目录。
 
+每张卡按 `Score = 100 × (max_total − total) / (max_total − min_total)` 打分（100 = 全库最快），`results.md` 按 Score 从高到低排序，`results.csv` 带 rank / total / ms/MB / score 列。
+
 ## 待补（网络脚本，后续再做）
 
 - `tg_fetch`：telegramdownload.org 两段式下载
