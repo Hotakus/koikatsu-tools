@@ -155,6 +155,16 @@ python -m unittest discover -s tests -t .
 
 30 个用例覆盖 msgpack 往返、卡片解析、依赖比对、安装规划与解包，全部使用合成样本，不依赖游戏目录。
 
+## Benchmark
+
+对已安装的卡片库逐张计时，结果写入 [benchmarks/results.md](./benchmarks/results.md) 与 `results.csv`：
+
+```powershell
+python benchmarks\benchmark.py --repeat 3
+```
+
+测 `card` / `deps` / `verify` / `install --dry-run`（逐卡），以及 `mods-index`（冷/热）与 `unpack`（全局）。`install` 只做规划，不写游戏目录。
+
 ## 待补（网络脚本，后续再做）
 
 - `tg_fetch`：telegramdownload.org 两段式下载
