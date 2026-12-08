@@ -18,7 +18,14 @@ def _emit(payload):
 
 
 def cmd_card(args):
-    _emit([card_mod.read_card(path, with_payload=args.payload) for path in args.paths])
+    cards = [card_mod.read_card(path, with_payload=args.payload) for path in args.paths]
+    if args.payload:
+        for item in cards:
+            payload = item.get("payload") or {}
+            item["payload"] = {name: raw.hex() for name, raw in payload.items()}
+            preview = item.get("preview")
+            item["preview"] = preview.hex() if preview else None
+    _emit(cards)
 
 
 def cmd_mods_index(args):
@@ -38,7 +45,9 @@ def cmd_deps(args):
 def cmd_verify(args):
     reports = []
     for path in args.paths:
-        if verify_mod.card_is_complete(open(path, "rb").read()):
+        with open(path, "rb") as handle:
+            data = handle.read()
+        if verify_mod.card_is_complete(data):
             reports.append(verify_mod.verify_card(path))
         else:
             reports.append(verify_mod.verify_zipmod(path))
