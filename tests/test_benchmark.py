@@ -95,11 +95,11 @@ class DefaultGameTest(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ, {"KKTOOLS_GAME": r"E:\KKS"}):
             self.assertEqual(benchmark.default_game(), r"E:\KKS")
 
-    def test_falls_back_to_builtin(self):
+    def test_returns_none_without_env(self):
         from kktools import benchmark
 
         with unittest.mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(benchmark.default_game(), benchmark.DEFAULT_GAME)
+            self.assertIsNone(benchmark.default_game())
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TB
     A[卡片 PNG] --> B[kktools card] --> C[ModID 依赖]
-    M[mods 目录] --> D[kktools mods-index] --> E[guid 索引]
+    M[mods 目录] --> D[kktools index] --> E[guid 索引]
     C --> F[kktools deps]
     E --> F
     F --> G{有缺失?}
@@ -24,32 +24,34 @@ flowchart TB
 ## 快速开始
 
 ```powershell
-# 在项目根目录
-kktools --help
+# 1) 只设置一次：让 kktools 记住游戏目录
+kktools set-game-dir 'D:\Games\[ScrewThisNoise] Koikatsu Sunshine EX BetterRepack R13'
 
-# 解析一张卡
+# 2) 建 zipmod 索引（省略目录 = <游戏目录>\mods）
+kktools index --out .\mods_index.json
+
+# 3) 看卡用了哪些 mod、有没有缺
 kktools card '.\卡.png'
-
-# 扫描 mods 并检查卡片依赖
-kktools mods-index --mods 'D:\Games\...\mods' --cache '.\mods_index_cache.json' --out '.\mods_index.json'
-kktools deps '.\卡.png' --index '.\mods_index.json'
+kktools deps '.\卡.png' --read-index .\mods_index.json
 ```
 
 ## 命令参考
 
-所有子命令输出 JSON 到 stdout，可直接被脚本消费。
+所有子命令输出 JSON 到 stdout，可直接被脚本消费。所有命令不带参数时打印帮助与用法示例（如 `kktools`、`kktools index`），不再直接抛英文错误。
 
 ### 速查
 
 | 命令 | 用途 | 示例 |
 |------|------|------|
 | `card` | 解析卡片信息 | `kktools card '.\卡.png'` |
-| `mods-index` | 扫描 mods 建 guid 索引 | `kktools mods-index --mods 'D:\...\mods' --cache '.\index_cache.json' --out '.\index.json'` |
-| `deps` | 检查卡片依赖 | `kktools deps '.\卡.png' --index '.\index.json'` |
+| `index` | 扫描 mods 建 guid 索引 | `kktools index --out '.\index.json'` |
+| `deps` | 检查卡片依赖 | `kktools deps '.\卡.png' --read-index '.\index.json'` |
 | `verify` | 校验卡片/zipmod | `kktools verify '.\卡.png' '.\a.zipmod'` |
-| `install` | 安装卡片与 zipmod | `kktools install --game 'D:\...' --cards '.\卡.png' --zipmods '.\a.zipmod' --dry-run` |
+| `install` | 安装卡片与 zipmod | `kktools install --cards '.\卡.png' --zipmods '.\a.zipmod' --dry-run` |
 | `unpack` | 解包 zipmod/rar/7z | `kktools unpack '.\pack.zipmod' --dest '.\out'` |
 | `benchmark` | 卡片库性能基准 | `kktools benchmark --sort ms_per_mb --order desc` |
+| `set-game-dir` | 记住默认游戏根目录 | `kktools set-game-dir 'D:\Games\...'` |
+| `config` | 打印当前配置 | `kktools config` |
 
 ### 1. `card` — 解析卡片
 
@@ -62,25 +64,30 @@ kktools deps '.\卡.png' --index '.\mods_index.json'
 
 ```powershell
 kktools card '.\卡.png'
+kktools card '.\卡A.png' '.\卡B.png'
 ```
 
 输出字段：`path`、`size`、`is_card`、`is_coordinate`、`blocks`（name/version/pos/size）、`mod_ids`。
 
-### 2. `mods-index` — 建立 zipmod 索引
+### 2. `index` — 建立 zipmod 索引
 
 递归扫描 mods 目录中的 `.zipmod`，读取 manifest 建立 `guid → 文件` 索引；缓存按（路径、大小、mtime）增量更新，未变化的文件不重读。
 
 | 参数 | 说明 |
 |------|------|
-| `--mods DIR` | mods 根目录（必填） |
-| `--cache FILE` | 缓存文件（必填，用于加速后续扫描） |
-| `--out FILE` | 输出 guid 索引 JSON，供 `deps` / `install` 使用 |
+| `<dir>` | mods 根目录（可选；省略时用 `<set-game-dir 目录>\mods`） |
+| `--out FILE` | 输出 guid 索引 JSON（必填），供 `deps` / `install` 使用 |
+| `--cache FILE` | 增量缓存文件，默认 `<dir>\.kktools-cache.json` |
 
 ```powershell
-kktools mods-index --mods 'D:\Games\...\mods' --cache '.\mods_index_cache.json' --out '.\mods_index.json'
+# 用已设置的游戏目录（mods 自动取 <游戏目录>\mods）
+kktools index --out '.\mods_index.json'
+
+# 或显式指定 mods 目录
+kktools index 'D:\Games\...\mods' --out '.\mods_index.json'
 ```
 
-输出字段：`scanned`（本次新读的 zipmod 数）、`guids`（索引条目数）。
+输出字段：`scanned`（本次新读的 zipmod 数）、`guids`（索引条目数）。目录不存在或传了文件时直接报错。
 
 ### 3. `deps` — 检查卡片依赖
 
@@ -89,10 +96,11 @@ kktools mods-index --mods 'D:\Games\...\mods' --cache '.\mods_index_cache.json' 
 | 参数 | 说明 |
 |------|------|
 | `paths...` | 一个或多个卡片路径 |
-| `--index FILE` | `mods-index --out` 生成的索引 JSON（必填） |
+| `--read-index FILE` | `index --out` 生成的索引 JSON（必填） |
 
 ```powershell
-kktools deps '.\卡.png' --index '.\mods_index.json'
+kktools deps '.\卡.png' --read-index '.\mods_index.json'
+kktools deps '.\卡A.png' '.\卡B.png' --read-index '.\mods_index.json'
 ```
 
 输出字段：每张卡 `total` / `present` / `missing`，整体 `ok`（全部无缺失时为 `true`）。
@@ -123,15 +131,19 @@ kktools verify '.\卡.png' '.\a.zipmod'
 
 | 参数 | 说明 |
 |------|------|
-| `--game DIR` | 游戏根目录（必填） |
+| `--game DIR` | 游戏根目录；省略时用 `set-game-dir` 保存的目录 |
 | `--cards ...` | 卡片路径列表 |
 | `--zipmods ...` | zipmod 路径列表 |
-| `--index FILE` | 可选，检测同 guid 已装的旧版本 |
+| `--read-index FILE` | 可选，检测同 guid 已装的旧版本 |
 | `--policy` | 同名冲突策略：`skip`（默认）/ `overwrite` / `keep-both` |
 | `--dry-run` | 只输出计划，不写文件 |
 
 ```powershell
-kktools install --game 'D:\Games\...' --cards '.\卡.png' --zipmods '.\a.zipmod' --dry-run
+# 先看它会做什么（不写文件）
+kktools install --cards '.\卡.png' --zipmods '.\a.zipmod' --dry-run
+
+# 确认后真正执行（游戏目录来自 set-game-dir）
+kktools install --cards '.\卡.png' --zipmods '.\a.zipmod'
 ```
 
 幂等：目标文件已存在且 sha256 一致时标记 `already-installed`，不重复写入。
@@ -157,6 +169,17 @@ kktools unpack '.\pack.zipmod' --dest '.\out'
 kktools benchmark --sort score --order asc --repeat 3
 ```
 
+### 8. `set-game-dir` / `config` — 默认游戏目录
+
+一次设置，之后 `install` / `index` / `benchmark` 都可省略游戏目录：
+
+```powershell
+kktools set-game-dir 'D:\Games\[ScrewThisNoise] Koikatsu Sunshine EX BetterRepack R13'
+kktools config
+```
+
+配置保存在程序目录的 `config.json`（已加入 `.gitignore`，不入库）。`set-game-dir` 校验目录存在；目录里没有 `UserData/` 或 `mods/` 时给出警告。
+
 ## 注意事项
 
 > 卡片是“图片 + 内嵌预览图 + MessagePack 数据”结构，PNG 的 IEND 出现在文件中间，所以对卡片来说 `png_complete: false` 是正常的，应看 `card_complete`。
@@ -173,20 +196,25 @@ kktools benchmark --sort score --order asc --repeat 3
 python -m unittest discover -s tests -t .
 ```
 
-38 个用例覆盖 msgpack 往返、卡片解析、依赖比对、安装规划、解包与评分排序，全部使用合成样本，不依赖游戏目录。
+44 个用例覆盖 msgpack 往返、卡片解析、依赖比对、安装规划、解包、评分排序与配置读写，全部使用合成样本，不依赖游戏目录。
 
 ## Benchmark
 
 对已安装的卡片库逐张计时，结果写入 `benchmarks/results.md` 与 `results.csv`：
 
 ```powershell
-kktools benchmark --sort ms_per_mb --order desc
-python benchmarks\benchmark.py --repeat 3
+# 默认：用 set-game-dir 的目录，评分升序（效率最差在前）
+kktools benchmark
+
+# 按单位成本排序，只看每类前 10 张
+kktools benchmark --sort ms_per_mb --order desc --limit 10
 ```
 
-测 `card` / `deps` / `verify` / `install --dry-run`（逐卡），以及 `mods-index`（冷/热）与 `unpack`（全局）。`install` 只做规划，不写游戏目录。
+也可直接跑脚本入口：`python benchmarks\benchmark.py --repeat 3`。
 
-游戏根目录的解析顺序：`--game` 参数 → 环境变量 `KKTOOLS_GAME` → 内置路径。换机器时 `set KKTOOLS_GAME=你的游戏目录` 即可不传参。
+测 `card` / `deps` / `verify` / `install --dry-run`（逐卡），以及 `index`（冷/热）与 `unpack`（全局）。`install` 只做规划，不写游戏目录。
+
+游戏根目录的解析顺序：`--game` 参数 → `set-game-dir` 保存的目录 → 环境变量 `KKTOOLS_GAME`；三者都没有时报错并提示先执行 `set-game-dir`，换机器时先跑 `kktools set-game-dir 你的游戏目录` 即可不传参。
 
 评分只看单位数据成本，不随卡片大小倾斜：
 
@@ -196,7 +224,7 @@ python benchmarks\benchmark.py --repeat 3
 
 | 参数 | 说明 |
 |------|------|
-| `--game DIR` | 游戏根目录；默认取环境变量 `KKTOOLS_GAME`，没有则用内置路径 |
+| `--game DIR` | 游戏根目录；默认取 `set-game-dir` 保存的目录，其次环境变量 `KKTOOLS_GAME`；都没有时报错 |
 | `--sort {score,total,ms_per_mb,size}` | 排序列，默认 `score` |
 | `--order {asc,desc}` | 默认 `asc`，效率最差排最前 |
 | `--repeat N` | 每项重复次数取中位，默认 3 |

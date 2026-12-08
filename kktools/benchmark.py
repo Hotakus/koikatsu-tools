@@ -19,13 +19,12 @@ from .mods_index import build_index
 from .unpack import unpack
 from .verify import verify_card
 
-DEFAULT_GAME = r"D:\Games\[ScrewThisNoise] Koikatsu Sunshine EX BetterRepack R13"
 GAME_ENV_VAR = "KKTOOLS_GAME"
 
 
 def default_game():
-    """Prefer the KKTOOLS_GAME environment variable, fall back to the bundled default."""
-    return os.environ.get(GAME_ENV_VAR) or DEFAULT_GAME
+    """Return the game root from the KKTOOLS_GAME environment variable, if set."""
+    return os.environ.get(GAME_ENV_VAR)
 
 SORT_KEYS = {"score": "score", "total": "total_ms", "ms_per_mb": "ms_per_mb", "size": "size_mb"}
 
@@ -63,9 +62,11 @@ def score_rows(rows, sort_by="score", order="asc"):
     return rows
 
 
-def _per_card_bench(cards, category, index, repeat, female, coordinate):
+def _per_card_bench(cards, category, index, repeat, female, coordinate, progress=None):
     rows = []
     for path in cards:
+        if progress:
+            progress(path)
         size = os.path.getsize(path)
         timings = {"card": [], "deps": [], "verify": [], "install_dry": []}
         for _ in range(repeat):
@@ -242,10 +243,13 @@ def run(
     order="asc",
     out_dir=None,
     index_path=None,
+    verbose=False,
 ):
     """Benchmark the card library and write ``results.csv`` / ``results.md``."""
     start = time.perf_counter()
     game = game or default_game()
+    if not game:
+        raise ValueError("未设置游戏目录：先运行 kktools set-game-dir <游戏目录>，或传 --game")
     out_dir = out_dir or os.getcwd()
     female = os.path.join(game, "UserData", "chara", "female")
     coordinate = os.path.join(game, "UserData", "coordinate")
@@ -266,8 +270,16 @@ def run(
         character_cards = character_cards[:limit]
         coordinate_cards = coordinate_cards[:limit]
 
-    rows = _per_card_bench(character_cards, "character", index, repeat, female, coordinate)
-    rows.extend(_per_card_bench(coordinate_cards, "coordinate", index, repeat, female, coordinate))
+    total = len(character_cards) + len(coordinate_cards)
+    done = {"count": 0}
+
+    def progress(path):
+        done["count"] += 1
+        print("[%d/%d] %s" % (done["count"], total, os.path.basename(path)), file=sys.stderr)
+
+    hook = progress if verbose else None
+    rows = _per_card_bench(character_cards, "character", index, repeat, female, coordinate, hook)
+    rows.extend(_per_card_bench(coordinate_cards, "coordinate", index, repeat, female, coordinate, hook))
     score_rows(rows, sort_by, order)
 
     meta = {
