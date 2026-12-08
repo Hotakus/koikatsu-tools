@@ -21,31 +21,31 @@ tests/            标准库 unittest 测试（无第三方依赖）
 
 ## 用法
 
-```powershell
-$py = 'C:\Users\Hotakus\scoop\apps\python313\current\python.exe'
-$root = 'C:\Users\Hotakus\Documents\deepseek-harness\default-workspace\koikatsu-tools'
+根目录的 `kktools.cmd` 是统一入口，可在任意目录调用（自动切到脚本目录）：
 
-# 以下命令在项目根目录执行（cd 到 koikatsu-tools）
+```powershell
+kktools --help
+
 # 解析卡片（输出块、ModID 依赖）
-& $py -m kktools.cli card '...\卡.png'
+kktools card '...\卡.png'
 
 # 扫描 mods 建立 guid 索引（带缓存）
-& $py -m kktools.cli mods-index --mods 'D:\Games\...\mods' --cache "$root\mods_index.json"
+kktools mods-index --mods 'D:\Games\...\mods' --cache '.\mods_index_cache.json' --out '.\mods_index.json'
 
 # 检查卡片依赖
-& $py -m kktools.cli deps '...\卡.png' --index "$root\mods_index.json"
+kktools deps '...\卡.png' --index '.\mods_index.json'
 
 # 校验文件
-& $py -m kktools.cli verify '...\卡.png'
+kktools verify '...\卡.png'
 
 # 安装规划（dry-run）与安装
-& $py -m kktools.cli install --game 'D:\Games\...' --cards '...\卡.png' --zipmods '...\a.zipmod' --dry-run
+kktools install --game 'D:\Games\...' --cards '...\卡.png' --zipmods '...\a.zipmod' --dry-run
 ```
 
 ## 测试
 
 ```powershell
-& $py -m unittest discover -s tests -t . -v
+python -m unittest discover -s tests -t .
 ```
 
 ## 待补（网络脚本，后续再做）
