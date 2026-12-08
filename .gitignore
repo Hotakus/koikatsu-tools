@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.json
+!tests/fixtures.json
+.pytest_cache/
+mods_index.json
